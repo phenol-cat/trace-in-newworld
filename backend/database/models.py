@@ -34,11 +34,12 @@ class FocusSession(Base):
     focus_percentage=Column(Float, default=0.0)
 
 # ==========================================
-# 仓库 3：你的“私人分类字典” (前端可修改)
+# 仓库 3：APP数据
 # ==========================================
-class AppCategory(Base):
+class APP_Data(Base):
     __tablename__ = "app_categories"
 
     id = Column(Integer, primary_key=True, index=True)
     app_name = Column(String, unique=True, index=True)  
     category_name = Column(String, default="未分类")    
+    display_name = Column(String, nullable=True)

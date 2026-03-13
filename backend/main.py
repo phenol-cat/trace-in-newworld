@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 # 导入各个模块
 from database.connection import engine, Base
 from services.monitor_service import start_monitoring
-from api import routes_stats , routes_focus
+from api import routes_stats , routes_focus,routes_appdata
 
 # 1. 启动时的生命周期管理（在这里启动后台监控线程）
 @asynccontextmanager
@@ -48,6 +48,7 @@ app.add_middleware(
 # 把出货口（路由）接到主干道上
 app.include_router(routes_stats.router)
 app.include_router(routes_focus.router)
+app.include_router(routes_appdata.router)
 # 5. 根目录测试接口
 @app.get("/")
 def read_root():

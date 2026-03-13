@@ -10,7 +10,7 @@ if sys.platform == "win32":
     import win32process
 
 from database.connection import SessionLocal
-from database.models import ActivityLog, AppCategory
+from database.models import ActivityLog, APP_Data
 
 def get_active_app_info():
     """
@@ -55,11 +55,11 @@ def get_or_create_category(db, app_name):
         return "未知"
         
     # 查询 AppCategory 表中是否存在该映射记录
-    category_record = db.query(AppCategory).filter(AppCategory.app_name == app_name).first()
+    category_record = db.query(APP_Data).filter(APP_Data.app_name == app_name).first()
     
     # 若为首次记录，执行初始化写入
     if not category_record:
-        new_category = AppCategory(app_name=app_name, category_name="未分类")
+        new_category = APP_Data(app_name=app_name, category_name="未分类")
         db.add(new_category)
         db.commit()
         return "未分类"

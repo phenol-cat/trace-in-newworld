@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // 仪表盘：展示 today / week / month 的使用统计
 import { computed, h, onMounted, ref } from 'vue'
-import { NCard, NDataTable, NGrid, NGi, NSelect, NSpin, NAlert, NSpace, NButton, NTag } from 'naive-ui'
+import { NCard, NDataTable, NGrid, NGi, NSelect, NSpin, NAlert, NSpace, NButton, NTag, NModal, NForm, NFormItem, NInput } from 'naive-ui'
 import type { DataTableColumns } from 'naive-ui'
 import type { StatsRow } from '../api/types'
 import { getStats, type StatsRange } from '../api/stats'
@@ -35,6 +35,42 @@ const rangeOptions = [
 ]
 
 // 表格列定义
+const customNameMap=ref<Record<string ,string>>({})//名称自定义部分逻辑
+const showEditModal = ref(false)
+const saving = ref(false)
+const editForm = ref({
+  app_name:'',
+  display_name:"",
+  category:""
+})
+
+// 点击表格“自定义”按钮时触发
+const openEditModal = (row: StatsRow) => {
+  editForm.value.app_name = row.app_name
+  // 别名优先级：用户自定义 > 代码自动美化
+  editForm.value.display_name = customNameMap.value[row.app_name] || formatAppName(row.app_name)
+  editForm.value.category = row.category || '未分类'
+  showEditModal.value = true
+}
+
+// 提交保存到后端
+const saveAppData = async () => {
+  saving.value = true
+  try {
+    await fetch(`${baseUrl.value}/api/appdata/update`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(editForm.value)
+    })
+    showEditModal.value = false
+    await refresh() // 保存成功后重新拉取全部数据，图表会瞬间更新！
+  } catch (e) {
+    console.error('保存失败', e)
+  } finally {
+    saving.value = false
+  }
+}
+
 const columns: DataTableColumns<StatsRow> = [
   { title: '应用', key: 'app_name', width: 260, ellipsis: { tooltip: true } },
   {
@@ -51,12 +87,33 @@ const columns: DataTableColumns<StatsRow> = [
     key: 'total_seconds',
     sorter: 'default',
     render: (row) => formatDuration(row.total_seconds)
+  },
+  {
+    title: '操作',
+    key: 'actions',
+    width: 90,
+    render: (row) => {
+      return h(
+        NButton,
+        {
+          size: 'small',
+          secondary: true,
+          type: 'primary',
+          onClick: () => openEditModal(row) // 唤出弹窗
+        },
+        { default: () => '自定义' }
+      )
+    }
   }
 ]
 
 const formatAppName = (rawName: string) => {
   if (!rawName) return '未知'
   if (rawName === '其他') return rawName
+
+  if(customNameMap.value[rawName]){
+    return customNameMap.value[rawName]
+  }
 
   let cleanName = rawName.replace(/\.exe$/i, '')
 
@@ -72,12 +129,22 @@ async function refresh() {
   loading.value = true
   error.value = null
   try {
-    const [statsRes, distRes] = await Promise.all([
+    const [statsRes, distRes,appDataRes] = await Promise.all([
       getStats(range.value, baseUrl.value),
-      fetch(`${baseUrl.value}/api/stats/hourly_distribution`).then(res => res.json())
+      fetch(`${baseUrl.value}/api/stats/hourly_distribution`).then(res => res.json()),
+      fetch(`${baseUrl.value}/api/appdata/all`).then(res=>res.json())
     ])
+
     rows.value = statsRes
     
+    const nameMap:Record<string,string>={}
+    appDataRes.forEach((item:any)=>{
+      if(item.display_name){
+        nameMap[item.app_name]=item.display_name
+      }
+    })
+    customNameMap.value=nameMap
+
     if (range.value === 'today') {
       hourlyDistData.value = distRes
       // 从数据中提取出所有出现过的软件名 (去重)
@@ -304,6 +371,37 @@ const stackedBarOption = computed(() => {
         </n-card>
       </n-gi>
     </n-grid>
+    <n-modal v-model:show="showEditModal">
+      <n-card
+        style="width: 420px"
+        title="自定义软件识别规则"
+        :bordered="false"
+        size="huge"
+        role="dialog"
+        aria-modal="true"
+      >
+        <n-form :model="editForm" label-placement="left" label-width="90">
+          <n-form-item label="原始进程">
+            <n-tag type="default" :bordered="false">{{ editForm.app_name }}</n-tag>
+          </n-form-item>
+          
+          <n-form-item label="显示别名">
+            <n-input v-model:value="editForm.display_name" placeholder="例如: 英雄联盟 / 哔哩哔哩" />
+          </n-form-item>
+          
+          <n-form-item label="所属分类">
+            <n-input v-model:value="editForm.category" placeholder="例如: 游戏 / 学习 / 娱乐" />
+          </n-form-item>
+        </n-form>
+        
+        <template #footer>
+          <n-space justify="end">
+            <n-button @click="showEditModal = false">取消</n-button>
+            <n-button type="primary" :loading="saving" @click="saveAppData">保存规则</n-button>
+          </n-space>
+        </template>
+      </n-card>
+    </n-modal>
   </div>
 </template>
 
