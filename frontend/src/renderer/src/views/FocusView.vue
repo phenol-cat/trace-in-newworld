@@ -1,13 +1,13 @@
 <script setup lang="ts">
 // 专注页：控制开始/结束专注，并展示专注纯度结果
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import {
   NCard,
   NForm,
   NFormItem,
   NInput,
   NInputNumber,
-  NDynamicTags,
+  NSelect,
   NSpace,
   NButton,
   NAlert,
@@ -29,6 +29,28 @@ const taskName = useLocalStorage<string>('tt_focus_task_name', '深度工作')
 const minutes = useLocalStorage<number>('tt_focus_minutes', 25)
 const targetApps = useLocalStorage<string[]>('tt_focus_target_apps', ['Code.exe', 'chrome.exe'])
 
+//暂存下拉可选项
+const appOptions = ref<{ label: string, value: string }[]>([])
+
+async function fetchAppOptions() {
+  try{
+    const res = await fetch(`${baseUrl.value}/api/appdata/all`).then(r=>r.json())
+    appOptions.value=res.map((app:any)=>{
+      const label = app.display_name ? `${app.display_name} (${app.app_name})`:app.app_name
+      return{
+        label:label,
+        value:app.app_name
+      }
+    })
+
+  }
+  catch(e){
+    console.error('获取软件列表选项失败', e)
+  }
+}
+onMounted(()=>{
+  fetchAppOptions()
+})
 // 通用状态
 const loading = ref(false)
 const error = ref<string | null>(null)
@@ -47,13 +69,15 @@ const result = ref<FocusEndResponse | null>(null)
 
 // 是否处于专注进行中
 const running = computed(() => sessionId.value !== null && startedAt.value !== null)
+
 // 已用时间 = 当前时间 - 开始时间
-const elapsedSeconds = computed(() => (startedAt.value ? Math.floor((Date.now() - startedAt.value) / 1000) : 0))
+const elapsedSeconds = ref<number>(0)
+
 // 进度条百分比（0~100）
 const progress = computed(() => {
   const total = plannedSeconds.value
   if (!running.value) return 0
-  return Math.min(100, Math.max(0, (elapsedSeconds.value / total) * 100))
+  return Math.floor(Math.min(100, Math.max(0, (elapsedSeconds.value / total) * 100)))
 })
 
 // 清除定时器
@@ -66,8 +90,12 @@ function clearTimer() {
 function startTimer() {
   clearTimer()
   remainingSeconds.value = plannedSeconds.value
+  elapsedSeconds.value=0
   tick.value = window.setInterval(async () => {
-    if (!running.value) return
+    if (!running.value || !startedAt.value) return
+
+    elapsedSeconds.value = Math.floor((Date.now() - startedAt.value) / 1000)
+
     remainingSeconds.value = Math.max(0, plannedSeconds.value - elapsedSeconds.value)
     if (remainingSeconds.value <= 0) {
       await stop(true)
@@ -120,6 +148,7 @@ async function stop(isCompleted: boolean) {
     sessionId.value = null
     startedAt.value = null
     remainingSeconds.value = 0
+    elapsedSeconds.value=0
     clearTimer()
   }
 }
@@ -145,7 +174,15 @@ onBeforeUnmount(clearTimer)
               <n-input-number v-model:value="minutes" :disabled="running || loading" :min="1" :max="180" />
             </n-form-item>
             <n-form-item label="允许应用白名单">
-              <n-dynamic-tags v-model:value="targetApps" :disabled="running || loading" />
+              <n-select
+              v-model:value="targetApps"
+              multiple
+              filterable
+              tag
+              placeholder="请输入"
+              :options="appOptions"
+              :disabled="running || loading"
+              ></n-select>
             </n-form-item>
             <n-form-item>
               <n-space>
@@ -177,7 +214,7 @@ onBeforeUnmount(clearTimer)
       <n-gi :span="12">
         <n-card title="结果" size="large">
           <n-alert v-if="!result" type="info" :bordered="false">
-            结束后会在这里显示专注纯度（后台通过 ActivityLog 统计你在白名单应用中的时间占比）。
+            结束后会在这里显示专注纯度（统计专注时间内焦点在白名单应用中的时间占比）。
           </n-alert>
           <div v-else class="result">
             <n-grid :cols="12" :x-gap="12" :y-gap="12">

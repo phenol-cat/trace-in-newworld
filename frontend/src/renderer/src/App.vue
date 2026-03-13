@@ -76,7 +76,11 @@ function onMenuUpdate(key: string) {
         </n-layout-header>
         <n-layout-content class="content">
           <!-- 子路由页面渲染入口 -->
-          <router-view />
+          <router-view v-slot="{ Component }">
+            <keep-alive>
+              <component :is="Component" />
+            </keep-alive>
+          </router-view>
         </n-layout-content>
       </n-layout>
     </n-layout>

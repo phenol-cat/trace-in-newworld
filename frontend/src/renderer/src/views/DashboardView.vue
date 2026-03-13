@@ -72,7 +72,26 @@ const saveAppData = async () => {
 }
 
 const columns: DataTableColumns<StatsRow> = [
-  { title: '应用', key: 'app_name', width: 260, ellipsis: { tooltip: true } },
+  { 
+    title: '原始进程',
+   key: 'app_name',
+    width: 260,
+     ellipsis: { tooltip: true } 
+  },
+  {
+    title: '自定义名称 ',
+    key:'display_name',
+    width:180,
+    render: (row) => {
+      // 直接调用我们之前写好的名称美化函数，它会自动提取用户自定义的别名
+      const prettyName = formatAppName(row.app_name)
+      // 如果别名和原始进程名一样，为了美观，我们把它变淡一点
+      if (prettyName === row.app_name.replace(/\.exe$/i, '')) {
+        return h('span', { style: 'color: #999' }, prettyName)
+      }
+      return h('span', { style: 'font-weight: bold; color: #18a058' }, prettyName)
+    }
+  },
   {
     title: '分类',
     key: 'category',
@@ -351,6 +370,7 @@ const stackedBarOption = computed(() => {
           </n-spin>
         </n-card>
       </n-gi>
+
       <n-gi :span="5">
         <n-card title="分类占比（Top 10）" size="large">
           <n-spin :show="loading">
@@ -358,6 +378,7 @@ const stackedBarOption = computed(() => {
           </n-spin>
         </n-card>
       </n-gi>
+
       <n-gi :span="12" v-show="range === 'today'">
         <n-card title="今日 24 小时软件使用分布" size="large">
           <n-spin :show="loading">
@@ -365,12 +386,14 @@ const stackedBarOption = computed(() => {
           </n-spin>
         </n-card>
       </n-gi>
+
       <n-gi :span="12">
         <n-card title="明细" size="large">
           <n-data-table :columns="columns" :data="rows" :loading="loading" :pagination="{ pageSize: 10 }" />
         </n-card>
       </n-gi>
     </n-grid>
+
     <n-modal v-model:show="showEditModal">
       <n-card
         style="width: 420px"
