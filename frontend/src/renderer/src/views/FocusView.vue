@@ -219,6 +219,9 @@ onBeforeUnmount(clearTimer)
           <div v-else class="result">
             <n-grid :cols="12" :x-gap="12" :y-gap="12">
               <n-gi :span="3">
+                <n-statistic label="名称" :value="String(result.task_name)" />
+              </n-gi>
+              <n-gi :span="3">
                 <n-statistic label="纯度" :value="formatPercent(result.focus_percentage)" />
               </n-gi>
               <n-gi :span="3">
@@ -226,9 +229,6 @@ onBeforeUnmount(clearTimer)
               </n-gi>
               <n-gi :span="3">
                 <n-statistic label="有效专注" :value="formatDuration(result.focused_time_seconds)" />
-              </n-gi>
-              <n-gi :span="3">
-                <n-statistic label="Session ID" :value="String(result.session_id)" />
               </n-gi>
             </n-grid>
             <div style="margin-top: 10px; opacity: 0.85">{{ result.message }}</div>

@@ -26,6 +26,7 @@ export type FocusEndResponse = {
   focused_time_seconds: number
   focus_percentage: number
   message: string
+  task_name : string
 }
 
 
